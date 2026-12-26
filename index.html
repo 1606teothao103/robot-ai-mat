@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Robot AI Để Bàn</title>
+  <style>
+    :root {
+      --bg: #05070b;
+      --eye: #4de8ff;
+      --glow: rgba(77, 232, 255, 0.35);
+      --panel: rgba(16, 22, 34, 0.92);
+      --text: #eef6ff;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+    .stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .eyes {
+      display: flex;
+      gap: clamp(32px, 10vw, 110px);
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.25s ease;
+    }
+    .eye {
+      width: clamp(92px, 22vw, 190px);
+      height: clamp(92px, 22vw, 190px);
+      border-radius: 36% 36% 42% 42%;
+      background: var(--eye);
+      box-shadow: 0 0 36px var(--glow), inset 0 -10px 24px rgba(0, 0, 0, 0.25);
+      transition: all 0.22s ease;
+    }
+    .state-happy .eye {
+      height: clamp(46px, 11vw, 90px);
+      border-radius: 120px 120px 24px 24px;
+    }
+    .state-think .eyes { transform: translateY(-10px) rotate(-4deg); }
+    .state-think .eye:last-child { transform: scale(0.82); }
+    .state-listen .eye {
+      box-shadow: 0 0 52px rgba(52, 245, 169, 0.65);
+      background: #34f5a9;
+    }
+    .state-speak .eye {
+      animation: pulse 0.42s infinite alternate ease-in-out;
+    }
+    .blink .eye {
+      transform: scaleY(0.08);
+    }
+    @keyframes pulse {
+      from { transform: scaleY(0.86); }
+      to { transform: scaleY(1.08); }
+    }
+    .status {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 13px;
+      color: rgba(238, 246, 255, 0.72);
+      background: rgba(255, 255, 255, 0.06);
+      padding: 6px 14px;
+      border-radius: 999px;
+      max-width: 90vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .gear {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 20;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      font-size: 20px;
+    }
+    .panel {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: var(--panel);
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      padding: 20px;
+      overflow-y: auto;
+    }
+    .panel.open { display: flex; }
+    .panel label { font-size: 13px; color: #b8c7dc; }
+    .panel input, .panel select, .panel button {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: #0d1320;
+      color: var(--text);
+      font-size: 15px;
+    }
+    .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .primary { background: #1d6fe8 !important; border: none !important; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <button class="gear" id="openPanel" aria-label="Cài đặt">⚙</button>
+
+  <div class="stage state-idle" id="stage">
+    <div class="eyes">
+      <div class="eye"></div>
+      <div class="eye"></div>
+    </div>
+    <div class="status" id="status">Chạm vào mặt robot để nói chuyện</div>
+  </div>
+
+  <div class="panel" id="panel">
+    <h3 style="margin:0">Cài đặt Robot AI</h3>
+    <label>Khóa Gemini API (lưu trên trình duyệt máy bạn)</label>
+    <input type="password" id="apiKey" placeholder="Dán API key tại đây" />
+
+    <label>Tính cách trả lời</label>
+    <select id="persona">
+      <option value="Bạn là robot để bàn vui vẻ, trả lời tiếng Việt ngắn gọn, tự nhiên.">Vui vẻ, ngắn gọn</option>
+      <option value="Bạn là trợ lý lịch sự, rõ ràng, trả lời tiếng Việt súc tích.">Lịch sự, súc tích</option>
+      <option value="Bạn là bạn đồng hành hài hước, thân thiện, trả lời tiếng Việt ngắn.">Hài hước, thân thiện</option>
+    </select>
+
+    <label>Tự động nghe tiếp sau khi trả lời</label>
+    <select id="autoListen">
+      <option value="off">Tắt</option>
+      <option value="on">Bật</option>
+    </select>
+
+    <label>Thử nhanh biểu cảm</label>
+    <div class="row">
+      <button type="button" onclick="setState('idle')">Chờ</button>
+      <button type="button" onclick="setState('listen')">Nghe</button>
+      <button type="button" onclick="setState('think')">Nghĩ</button>
+      <button type="button" onclick="setState('speak')">Nói</button>
+      <button type="button" onclick="setState('happy')">Vui</button>
+      <button type="button" onclick="toggleFull()">Toàn màn hình</button>
+    </div>
+
+    <button type="button" class="primary" id="saveBtn">Lưu và đóng</button>
+  </div>
+
+  <script>
+    const stage = document.getElementById("stage");
+    const statusEl = document.getElementById("status");
+    const panel = document.getElementById("panel");
+    const apiKeyInput = document.getElementById("apiKey");
+    const personaInput = document.getElementById("persona");
+    const autoListenInput = document.getElementById("autoListen");
+
+    apiKeyInput.value = localStorage.getItem("robot_gemini_key") || "";
+    personaInput.value = localStorage.getItem("robot_persona") || personaInput.value;
+    autoListenInput.value = localStorage.getItem("robot_auto_listen") || "off";
+
+    let isBusy = false;
+
+    function setState(state, text) {
+      stage.classList.remove("state-idle", "state-listen", "state-think", "state-speak", "state-happy");
+      stage.classList.add("state-" + state);
+      if (text) statusEl.textContent = text;
+    }
+
+    setInterval(() => {
+      if (stage.classList.contains("state-idle") && !panel.classList.contains("open")) {
+        stage.classList.add("blink");
+        setTimeout(() => stage.classList.remove("blink"), 150);
+      }
+    }, 3600);
+
+    document.getElementById("openPanel").onclick = (e) => {
+      e.stopPropagation();
+      panel.classList.add("open");
+    };
+
+    document.getElementById("saveBtn").onclick = () => {
+      localStorage.setItem("robot_gemini_key", apiKeyInput.value.trim());
+      localStorage.setItem("robot_persona", personaInput.value);
+      localStorage.setItem("robot_auto_listen", autoListenInput.value);
+      panel.classList.remove("open");
+      setState("idle", "Đã lưu cài đặt");
+    };
+
+    function toggleFull() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    function listenOnce() {
+      if (!SpeechRecognition) {
+        setState("idle", "Trình duyệt không hỗ trợ nhận giọng nói");
+        return;
+      }
+      const rec = new SpeechRecognition();
+      rec.lang = "vi-VN";
+      rec.interimResults = false;
+      isBusy = true;
+      setState("listen", "Đang nghe...");
+
+      rec.onresult = async (event) => {
+        const prompt = event.results[0][0].transcript;
+        await askGemini(prompt);
+      };
+      rec.onerror = () => {
+        isBusy = false;
+        setState("idle", "Không nghe rõ, chạm lại để nói");
+      };
+      rec.onend = () => {
+        if (!stage.classList.contains("state-think") && !stage.classList.contains("state-speak")) {
+          isBusy = false;
+        }
+      };
+      rec.start();
+    }
+
+    async function askGemini(prompt) {
+      const key = localStorage.getItem("robot_gemini_key") || "";
+      if (!key) {
+        isBusy = false;
+        setState("idle", "Mở ⚙ để dán khóa Gemini API");
+        return;
+      }
+      setState("think", "Đang nghĩ: " + prompt);
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
+        const persona = localStorage.getItem("robot_persona") || personaInput.value;
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: `${persona}\nCâu hỏi: ${prompt}` }] }]
+          })
+        });
+        const data = await res.json();
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "Mình chưa trả lời được.";
+        speakReply(reply);
+      } catch (err) {
+        isBusy = false;
+        setState("idle", "Lỗi kết nối API");
+      }
+    }
+
+    function speakReply(text) {
+      setState("speak", text);
+      if (!("speechSynthesis" in window)) {
+        isBusy = false;
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "vi-VN";
+      utter.onend = () => {
+        isBusy = false;
+        setState("happy", "Xong rồi");
+        setTimeout(() => {
+          if (localStorage.getItem("robot_auto_listen") === "on" && !panel.classList.contains("open")) {
+            listenOnce();
+          } else {
+            setState("idle", "Chạm vào mặt robot để nói tiếp");
+          }
+        }, 900);
+      };
+      window.speechSynthesis.speak(utter);
+    }
+
+    stage.onclick = () => {
+      if (panel.classList.contains("open") || isBusy) return;
+      listenOnce();
+    };
+  </script>
+</body>
+</html>
