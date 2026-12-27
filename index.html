@@ -35,37 +35,134 @@
       justify-content: center;
       cursor: pointer;
     }
-    .eyes {
+    .face {
       display: flex;
-      gap: clamp(32px, 10vw, 110px);
+      flex-direction: column;
       align-items: center;
-      justify-content: center;
+      gap: clamp(24px, 6vw, 48px);
       transition: transform 0.25s ease;
     }
+    .eyes {
+      display: flex;
+      gap: clamp(36px, 11vw, 110px);
+      align-items: center;
+      justify-content: center;
+    }
     .eye {
-      width: clamp(92px, 22vw, 190px);
-      height: clamp(92px, 22vw, 190px);
-      border-radius: 36% 36% 42% 42%;
+      position: relative;
+      width: clamp(86px, 21vw, 175px);
+      height: clamp(86px, 21vw, 175px);
+      border-radius: 38% 38% 44% 44%;
       background: var(--eye);
       box-shadow: 0 0 36px var(--glow), inset 0 -10px 24px rgba(0, 0, 0, 0.25);
       transition: all 0.22s ease;
     }
+    /* Giọt nước mắt khi khóc */
+    .eye::after {
+      content: "";
+      position: absolute;
+      bottom: -18px;
+      left: 50%;
+      width: 16px;
+      height: 24px;
+      background: #4de8ff;
+      border-radius: 0 50% 50% 50%;
+      transform: translateX(-50%) rotate(45deg) scale(0);
+      opacity: 0;
+      transition: all 0.2s ease;
+    }
+    .mouth {
+      width: clamp(70px, 18vw, 140px);
+      height: 14px;
+      border-radius: 20px;
+      background: var(--eye);
+      box-shadow: 0 0 24px var(--glow);
+      transition: all 0.22s ease;
+    }
+
+    /* Các trạng thái biểu cảm */
+    .blink .eye { transform: scaleY(0.08); }
+
+    .state-listen .eye, .state-listen .mouth {
+      background: #34f5a9;
+      box-shadow: 0 0 42px rgba(52, 245, 169, 0.65);
+    }
+    .state-listen .mouth {
+      width: clamp(40px, 10vw, 80px);
+      height: 16px;
+      border-radius: 50%;
+    }
+
+    .state-think .face { transform: translateY(-10px) rotate(-3deg); }
+    .state-think .eye:last-child { transform: scale(0.82); }
+    .state-think .mouth {
+      width: clamp(50px, 12vw, 90px);
+      transform: translateX(14px) rotate(-8deg);
+    }
+
+    .state-speak .mouth {
+      animation: talk 0.18s infinite alternate ease-in-out;
+    }
+    @keyframes talk {
+      from { height: 14px; border-radius: 20px; }
+      to { height: 52px; border-radius: 16px 16px 36px 36px; }
+    }
+
+    /* Cười toe toét */
     .state-happy .eye {
-      height: clamp(46px, 11vw, 90px);
+      height: clamp(38px, 9vw, 72px);
       border-radius: 120px 120px 24px 24px;
     }
-    .state-think .eyes { transform: translateY(-10px) rotate(-4deg); }
-    .state-think .eye:last-child { transform: scale(0.82); }
-    .state-listen .eye {
-      box-shadow: 0 0 52px rgba(52, 245, 169, 0.65);
-      background: #34f5a9;
+    .state-happy .mouth {
+      width: clamp(96px, 24vw, 180px);
+      height: clamp(48px, 12vw, 84px);
+      border-radius: 12px 12px 90px 90px;
     }
-    .state-speak .eye { animation: pulse 0.42s infinite alternate ease-in-out; }
-    .blink .eye { transform: scaleY(0.08); }
-    @keyframes pulse {
-      from { transform: scaleY(0.86); }
-      to { transform: scaleY(1.08); }
+
+    /* Khóc mếu */
+    .state-sad .eye {
+      height: clamp(56px, 13vw, 100px);
+      border-radius: 24px 24px 60px 60px;
+      background: #5ca8ff;
     }
+    .state-sad .eye::after {
+      opacity: 0.9;
+      transform: translateX(-50%) rotate(45deg) scale(1);
+      animation: tear 1s infinite ease-in;
+    }
+    @keyframes tear {
+      0% { bottom: -6px; opacity: 0.9; }
+      100% { bottom: -56px; opacity: 0; }
+    }
+    .state-sad .mouth {
+      width: clamp(76px, 18vw, 140px);
+      height: 36px;
+      background: transparent;
+      border-top: 12px solid #5ca8ff;
+      border-radius: 50% 50% 0 0;
+      box-shadow: none;
+    }
+
+    /* La hét / kinh ngạc */
+    .state-shout .eye, .state-shout .mouth {
+      background: #ff5b6e;
+      box-shadow: 0 0 48px rgba(255, 91, 110, 0.7);
+    }
+    .state-shout .eye {
+      transform: scale(1.1);
+      border-radius: 50%;
+    }
+    .state-shout .mouth {
+      width: clamp(64px, 16vw, 120px);
+      height: clamp(82px, 20vw, 140px);
+      border-radius: 40%;
+      animation: shake 0.1s infinite alternate;
+    }
+    @keyframes shake {
+      from { transform: translateX(-4px); }
+      to { transform: translateX(4px); }
+    }
+
     .status {
       position: fixed;
       bottom: 22px;
@@ -123,9 +220,12 @@
   <button class="gear" id="openPanel" aria-label="Cài đặt">⚙</button>
 
   <div class="stage state-idle" id="stage">
-    <div class="eyes">
-      <div class="eye"></div>
-      <div class="eye"></div>
+    <div class="face">
+      <div class="eyes">
+        <div class="eye"></div>
+        <div class="eye"></div>
+      </div>
+      <div class="mouth"></div>
     </div>
     <div class="status" id="status">Chạm vào mặt robot để nói chuyện</div>
   </div>
@@ -145,9 +245,16 @@
 
     <label>Tính cách trả lời</label>
     <select id="persona">
-      <option value="Bạn là robot để bàn vui vẻ, trả lời tiếng Việt ngắn gọn, tự nhiên.">Vui vẻ, ngắn gọn</option>
-      <option value="Bạn là trợ lý lịch sự, rõ ràng, trả lời tiếng Việt súc tích.">Lịch sự, súc tích</option>
-      <option value="Bạn là bạn đồng hành hài hước, thân thiện, trả lời tiếng Việt ngắn.">Hài hước, thân thiện</option>
+      <option value="Bạn nói chuyện hài hước, lầy lội, xéo xắt kiểu phim Châu Tinh Trì. Trả lời tiếng Việt ngắn gọn, tự nhiên. BẮT BUỘC mở đầu bằng đúng 1 thẻ cảm xúc: [happy], [sad], [shout], hoặc [idle].">Hài hước kiểu Châu Tinh Trì</option>
+      <option value="Bạn là robot để bàn vui vẻ, trả lời tiếng Việt ngắn gọn, tự nhiên. BẮT BUỘC mở đầu bằng đúng 1 thẻ cảm xúc: [happy], [sad], [shout], hoặc [idle].">Vui vẻ, ngắn gọn</option>
+      <option value="Bạn là trợ lý lịch sự, rõ ràng, trả lời tiếng Việt súc tích. BẮT BUỘC mở đầu bằng đúng 1 thẻ cảm xúc: [happy], [sad], [shout], hoặc [idle].">Lịch sự, súc tích</option>
+    </select>
+
+    <label>Độ lém lỉnh giọng đọc (tốc độ / cao độ)</label>
+    <select id="voiceStyle">
+      <option value="1.15|1.25">Nhanh & cao (kiểu lồng tiếng hài)</option>
+      <option value="1.0|1.0">Bình thường</option>
+      <option value="0.9|0.85">Trầm & chậm</option>
     </select>
 
     <label>Tự động nghe tiếp</label>
@@ -156,8 +263,8 @@
       <option value="on">Bật</option>
     </select>
 
-    <label>Test nhanh bằng chữ (không cần micro)</label>
-    <input type="text" id="testText" placeholder="Gõ thử: Chào bạn" />
+    <label>Test nhanh bằng chữ</label>
+    <input type="text" id="testText" placeholder="Gõ thử: Kể chuyện cười đi" />
     <button type="button" id="testSendBtn">Gửi thử</button>
 
     <button type="button" class="primary" id="saveBtn">Lưu và đóng</button>
@@ -171,20 +278,22 @@
     const apiKeyInput = document.getElementById("apiKey");
     const modelInput = document.getElementById("modelName");
     const personaInput = document.getElementById("persona");
+    const voiceStyleInput = document.getElementById("voiceStyle");
     const autoListenInput = document.getElementById("autoListen");
 
     apiKeyInput.value = localStorage.getItem("robot_gemini_key") || "";
     const savedModel = localStorage.getItem("robot_model");
     modelInput.value = (!savedModel || savedModel === "gemini-2.5-flash") ? DEFAULT_MODEL : savedModel;
-    personaInput.value = localStorage.getItem("robot_persona") || personaInput.value;
+    if (localStorage.getItem("robot_persona")) personaInput.value = localStorage.getItem("robot_persona");
+    voiceStyleInput.value = localStorage.getItem("robot_voice_style") || "1.15|1.25";
     autoListenInput.value = localStorage.getItem("robot_auto_listen") || "off";
 
     let isBusy = false;
 
     function setState(state, text) {
-      stage.classList.remove("state-idle", "state-listen", "state-think", "state-speak", "state-happy");
+      stage.classList.remove("state-idle", "state-listen", "state-think", "state-speak", "state-happy", "state-sad", "state-shout");
       stage.classList.add("state-" + state);
-      if (text) statusEl.textContent = text;
+      if (text !== undefined) statusEl.textContent = text;
     }
 
     setInterval(() => {
@@ -203,9 +312,11 @@
       localStorage.setItem("robot_gemini_key", apiKeyInput.value.trim());
       localStorage.setItem("robot_model", modelInput.value);
       localStorage.setItem("robot_persona", personaInput.value);
+      localStorage.setItem("robot_voice_style", voiceStyleInput.value);
       localStorage.setItem("robot_auto_listen", autoListenInput.value);
       panel.classList.remove("open");
-      setState("idle", "Đã lưu cài đặt");
+      setState("happy", "Đã lưu! Chạm vào mặt tui đi!");
+      setTimeout(() => setState("idle", "Chạm vào mặt robot để nói chuyện"), 1200);
     };
 
     document.getElementById("testSendBtn").onclick = () => {
@@ -214,6 +325,7 @@
       localStorage.setItem("robot_gemini_key", apiKeyInput.value.trim());
       localStorage.setItem("robot_model", modelInput.value);
       localStorage.setItem("robot_persona", personaInput.value);
+      localStorage.setItem("robot_voice_style", voiceStyleInput.value);
       panel.classList.remove("open");
       askGemini(q);
     };
@@ -222,7 +334,7 @@
 
     function listenOnce() {
       if (!SpeechRecognition) {
-        setState("idle", "Trình duyệt không hỗ trợ micro");
+        setState("sad", "Trình duyệt không hỗ trợ micro");
         return;
       }
       const rec = new SpeechRecognition();
@@ -237,7 +349,7 @@
       };
       rec.onerror = (e) => {
         isBusy = false;
-        setState("idle", "Lỗi micro: " + e.error);
+        setState("sad", "Lỗi micro: " + e.error);
       };
       rec.onend = () => {
         if (!stage.classList.contains("state-think") && !stage.classList.contains("state-speak")) {
@@ -251,7 +363,7 @@
       const key = localStorage.getItem("robot_gemini_key") || "";
       if (!key) {
         isBusy = false;
-        setState("idle", "Mở ⚙ để dán khóa Gemini API");
+        setState("sad", "Mở ⚙ để dán khóa Gemini API");
         return;
       }
       const model = localStorage.getItem("robot_model") || DEFAULT_MODEL;
@@ -269,23 +381,31 @@
         const data = await res.json();
         if (!res.ok || data.error) {
           isBusy = false;
-          setState("idle", "Lỗi: " + (data?.error?.message || "HTTP " + res.status));
+          setState("shout", "Lỗi: " + (data?.error?.message || "HTTP " + res.status));
           return;
         }
-        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        let reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
         if (!reply) {
           isBusy = false;
-          setState("idle", "API trả về rỗng");
+          setState("sad", "API trả về rỗng");
           return;
         }
-        speakReply(reply);
+
+        // Tách thẻ cảm xúc [happy], [sad], [shout], [idle]
+        let mood = "happy";
+        const match = reply.match(/^\[(happy|sad|shout|idle)\]\s*/i);
+        if (match) {
+          mood = match[1].toLowerCase();
+          reply = reply.replace(match[0], "").trim();
+        }
+        speakReply(reply, mood);
       } catch (err) {
         isBusy = false;
-        setState("idle", "Lỗi mạng: " + err.message);
+        setState("shout", "Lỗi mạng: " + err.message);
       }
     }
 
-    function speakReply(text) {
+    function speakReply(text, mood = "happy") {
       setState("speak", text);
       if (!("speechSynthesis" in window)) {
         isBusy = false;
@@ -294,16 +414,27 @@
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = "vi-VN";
+
+      // Chọn tốc độ và cao độ giọng
+      const [rate, pitch] = (localStorage.getItem("robot_voice_style") || "1.15|1.25").split("|").map(Number);
+      utter.rate = rate || 1.15;
+      utter.pitch = pitch || 1.25;
+
+      // Ưu tiên giọng tiếng Việt tự nhiên nếu máy có
+      const voices = window.speechSynthesis.getVoices();
+      const viVoice = voices.find(v => v.lang.toLowerCase().includes("vi"));
+      if (viVoice) utter.voice = viVoice;
+
       utter.onend = () => {
         isBusy = false;
-        setState("happy", "Xong rồi");
+        setState(mood, text);
         setTimeout(() => {
           if (localStorage.getItem("robot_auto_listen") === "on" && !panel.classList.contains("open")) {
             listenOnce();
           } else {
             setState("idle", "Chạm vào mặt robot để nói tiếp");
           }
-        }, 900);
+        }, 1600);
       };
       window.speechSynthesis.speak(utter);
     }
