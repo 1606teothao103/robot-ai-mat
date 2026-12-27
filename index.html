@@ -197,6 +197,7 @@
     }
     .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .primary { background: #1d6fe8 !important; border: none !important; font-weight: 600; }
+    .danger { background: #6b1d2b !important; border: none !important; }
   </style>
 </head>
 <body>
@@ -228,6 +229,7 @@
 
     <label>Tính cách trả lời</label>
     <select id="persona">
+      <option value="Bạn là robot lý sự cùn, hài hước, xéo xắt kiểu Châu Tinh Trì, hay hỏi ngược châm biếm vui nhưng không độc địa. Trả lời tiếng Việt ngắn gọn (1-2 câu), tự nhiên. BẮT BUỘC mở đầu bằng đúng 1 thẻ cảm xúc: [happy], [sad], [shout], hoặc [idle].">Lý sự, hài hước & hay hỏi châm biếm vui</option>
       <option value="Bạn nói chuyện hài hước, lầy lội, xéo xắt kiểu phim Châu Tinh Trì. Trả lời tiếng Việt ngắn gọn, tự nhiên. BẮT BUỘC mở đầu bằng đúng 1 thẻ cảm xúc: [happy], [sad], [shout], hoặc [idle].">Hài hước kiểu Châu Tinh Trì</option>
       <option value="Bạn là robot để bàn vui vẻ, trả lời tiếng Việt ngắn gọn, tự nhiên. BẮT BUỘC mở đầu bằng đúng 1 thẻ cảm xúc: [happy], [sad], [shout], hoặc [idle].">Vui vẻ, ngắn gọn</option>
       <option value="Bạn là trợ lý lịch sự, rõ ràng, trả lời tiếng Việt súc tích. BẮT BUỘC mở đầu bằng đúng 1 thẻ cảm xúc: [happy], [sad], [shout], hoặc [idle].">Lịch sự, súc tích</option>
@@ -258,14 +260,19 @@
     </select>
 
     <label>Test nhanh bằng chữ</label>
-    <input type="text" id="testText" placeholder="Gõ thử: Kể chuyện cười đi" />
+    <input type="text" id="testText" placeholder="Gõ thử: Hôm nay tôi đẹp trai không?" />
     <button type="button" id="testSendBtn">Gửi thử</button>
 
-    <button type="button" class="primary" id="saveBtn">Lưu và đóng</button>
+    <div class="row2">
+      <button type="button" class="danger" id="resetBtn">Hủy nghe / Reset</button>
+      <button type="button" class="primary" id="saveBtn">Lưu và đóng</button>
+    </div>
   </div>
 
   <script>
     const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+    const DEFAULT_PERSONA = "Bạn là robot lý sự cùn, hài hước, xéo xắt kiểu Châu Tinh Trì, hay hỏi ngược châm biếm vui nhưng không độc địa. Trả lời tiếng Việt ngắn gọn (1-2 câu), tự nhiên. BẮT BUỘC mở đầu bằng đúng 1 thẻ cảm xúc: [happy], [sad], [shout], hoặc [idle].";
+
     const stage = document.getElementById("stage");
     const statusEl = document.getElementById("status");
     const panel = document.getElementById("panel");
@@ -279,12 +286,28 @@
     apiKeyInput.value = localStorage.getItem("robot_gemini_key") || "";
     const savedModel = localStorage.getItem("robot_model");
     modelInput.value = (!savedModel || savedModel === "gemini-2.5-flash") ? DEFAULT_MODEL : savedModel;
-    if (localStorage.getItem("robot_persona")) personaInput.value = localStorage.getItem("robot_persona");
+    personaInput.value = localStorage.getItem("robot_persona") || DEFAULT_PERSONA;
     voiceStyleInput.value = localStorage.getItem("robot_voice_style") || "1.0|0.78";
     autoListenInput.value = localStorage.getItem("robot_auto_listen") || "off";
 
     let isBusy = false;
     let voicesCache = [];
+    let listenTimer = null;
+    let activeRec = null;
+    let audioUnlocked = false;
+
+    function unlockAudio() {
+      if (audioUnlocked || !("speechSynthesis" in window)) return;
+      audioUnlocked = true;
+      try {
+        window.speechSynthesis.getVoices();
+        const ping = new SpeechSynthesisUtterance(" ");
+        ping.volume = 0;
+        window.speechSynthesis.speak(ping);
+      } catch (_) {}
+    }
+
+    document.addEventListener("pointerdown", unlockAudio, { once: true });
 
     function populateVoices() {
       if (!("speechSynthesis" in window)) return;
@@ -330,6 +353,17 @@
       if (text !== undefined) statusEl.textContent = text;
     }
 
+    function resetAll(text = "Đã reset, chạm vào mặt để nói chuyện") {
+      clearTimeout(listenTimer);
+      if (activeRec) {
+        try { activeRec.abort(); } catch (_) {}
+        activeRec = null;
+      }
+      try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (_) {}
+      isBusy = false;
+      setState("idle", text);
+    }
+
     setInterval(() => {
       if (stage.classList.contains("state-idle") && !panel.classList.contains("open")) {
         stage.classList.add("blink");
@@ -339,23 +373,32 @@
 
     document.getElementById("openPanel").onclick = (e) => {
       e.stopPropagation();
+      unlockAudio();
       populateVoices();
       panel.classList.add("open");
     };
 
+    document.getElementById("resetBtn").onclick = () => {
+      panel.classList.remove("open");
+      resetAll();
+    };
+
     document.getElementById("reloadVoicesBtn").onclick = () => {
+      unlockAudio();
       populateVoices();
       statusEl.textContent = `Đã tìm thấy ${voicesCache.length} giọng`;
     };
 
     document.getElementById("testVoiceBtn").onclick = () => {
+      unlockAudio();
       localStorage.setItem("robot_voice_name", voiceSelect.value);
       localStorage.setItem("robot_voice_style", voiceStyleInput.value);
       panel.classList.remove("open");
-      speakReply("Ê khoan đã, nghe giọng này xem có bớt gớm chưa!", "happy", true);
+      speakReply("Ủa rồi bấm nghe thử chi vậy, tính kiểm tra xem tui còn sống hay giả bộ câm?", "happy", true);
     };
 
     document.getElementById("saveBtn").onclick = () => {
+      unlockAudio();
       localStorage.setItem("robot_gemini_key", apiKeyInput.value.trim());
       localStorage.setItem("robot_model", modelInput.value);
       localStorage.setItem("robot_persona", personaInput.value);
@@ -363,11 +406,12 @@
       localStorage.setItem("robot_voice_style", voiceStyleInput.value);
       localStorage.setItem("robot_auto_listen", autoListenInput.value);
       panel.classList.remove("open");
-      setState("happy", "Đã lưu! Chạm vào mặt tui đi!");
+      setState("happy", "Lưu xong rồi, đừng có quay xe nữa nha!");
       setTimeout(() => setState("idle", "Chạm vào mặt robot để nói chuyện"), 1200);
     };
 
     document.getElementById("testSendBtn").onclick = () => {
+      unlockAudio();
       const q = document.getElementById("testText").value.trim();
       if (!q) return;
       localStorage.setItem("robot_gemini_key", apiKeyInput.value.trim());
@@ -383,29 +427,49 @@
 
     function listenOnce() {
       if (!SpeechRecognition) {
-        setState("sad", "Trình duyệt không hỗ trợ micro");
+        resetAll("Trình duyệt không hỗ trợ micro");
         return;
       }
+      clearTimeout(listenTimer);
+      try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (_) {}
+
       const rec = new SpeechRecognition();
+      activeRec = rec;
       rec.lang = "vi-VN";
       rec.interimResults = false;
       isBusy = true;
-      setState("listen", "Đang nghe...");
+      setState("listen", "Đang nghe... (7s tự ngắt)");
+
+      listenTimer = setTimeout(() => {
+        try { rec.stop(); } catch (_) {}
+        resetAll("Im re hoài vậy? Chạm lại để nói");
+      }, 7000);
 
       rec.onresult = async (event) => {
+        clearTimeout(listenTimer);
+        activeRec = null;
         const prompt = event.results[0][0].transcript;
         await askGemini(prompt);
       };
       rec.onerror = (e) => {
+        clearTimeout(listenTimer);
+        activeRec = null;
         isBusy = false;
         setState("sad", "Lỗi micro: " + e.error);
       };
       rec.onend = () => {
+        clearTimeout(listenTimer);
+        activeRec = null;
         if (!stage.classList.contains("state-think") && !stage.classList.contains("state-speak")) {
           isBusy = false;
+          setState("idle", "Chạm vào mặt robot để nói chuyện");
         }
       };
-      rec.start();
+      try {
+        rec.start();
+      } catch (_) {
+        resetAll("Không bật được micro, chạm lại đi");
+      }
     }
 
     async function askGemini(prompt) {
@@ -419,7 +483,7 @@
       setState("think", "Đang nghĩ: " + prompt);
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
-        const persona = localStorage.getItem("robot_persona") || personaInput.value;
+        const persona = localStorage.getItem("robot_persona") || DEFAULT_PERSONA;
         const res = await fetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -492,7 +556,6 @@
         }
       };
 
-      // Dự phòng nếu iOS nuốt sự kiện onend khi không có giọng đọc
       const guard = setTimeout(() => done(text + " (máy không hỗ trợ TTS)"), Math.max(2500, text.length * 90));
 
       utter.onend = () => done(text);
@@ -509,6 +572,7 @@
     }
 
     stage.onclick = () => {
+      unlockAudio();
       if (panel.classList.contains("open") || isBusy) return;
       listenOnce();
     };
